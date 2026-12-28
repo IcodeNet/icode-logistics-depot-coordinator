@@ -10,7 +10,7 @@ from depot_coordinator.access import Caller, Refused
 from depot_coordinator.audit import ToolError
 from depot_coordinator.criteria import success_criteria
 from depot_coordinator.dock import propose, sample_yard
-from depot_coordinator.dock_server import decide, not_found
+from depot_coordinator.dock_server import carry_out, decide, not_found
 from depot_coordinator.listing_review import property_names
 from tests.test_acceptance import CASE, OUTPUT, live
 
@@ -27,6 +27,17 @@ def test_an_approval_of_a_proposal_made_before_the_booking_moved_is_refused():
     decide(yard, first.proposal_id, "approve", MID)
     with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0002 was made. Propose the move again."):
         decide(yard, second.proposal_id, "approve", MID)
+    assert (yard.bookings["BK-MID-004"].bay, second.status) == (6, "waiting")
+    assert (second.decided_by, second.decider, second.decided_at) == (None, None, None)
+
+
+def test_carry_out_on_its_own_refuses_a_proposal_made_before_the_booking_moved():
+    yard = sample_yard()
+    first = propose(yard, "BK-MID-004", 6, "acme-coordinator", "acme-coordinator")
+    second = propose(yard, "BK-MID-004", 8, "acme-coordinator", "acme-coordinator")
+    carry_out(yard, first)
+    with pytest.raises(ToolError, match="BK-MID-004 has changed since PR-0002 was made. Propose the move again."):
+        carry_out(yard, second)
     assert (yard.bookings["BK-MID-004"].bay, second.status) == (6, "waiting")
 
 
@@ -84,3 +95,8 @@ def test_only_a_property_named_driver_is_found_not_the_word_in_a_description():
     schema = {"type": "object", "description": "No driver's name here.", "properties": {"lorry": {"type": "string"}}}
     nested = {"type": "object", "properties": {"crew": {"type": "object", "properties": {"driver": {}}}}}
     assert "driver" not in property_names(schema) and "driver" in property_names(nested)
+
+
+def test_a_property_named_driver_inside_a_list_is_found():
+    schema = {"anyOf": [{"type": "null"}, {"type": "object", "properties": {"driver": {"type": "string"}}}]}
+    assert "driver" in property_names(schema)

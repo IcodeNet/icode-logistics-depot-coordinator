@@ -35,8 +35,9 @@ WHAT_IT_DOES = (
     "the lorry is and which bays are free, re-plans the bay with the depot's bay-replan skill, and proposes the "
     "move to the depot's supervisors. The dock server carries out a move only when a named supervisor approves "
     "that exact change; after 15 minutes with no decision the regional transport manager is told and has 15 "
-    "minutes from then to decide, after which the proposal expires. Every call is in the audit trail with the "
-    "program and the person."
+    "minutes from then to decide, after which the proposal expires. Every call to the dock and telematics servers "
+    "is in the audit trail with the program and the person; the planning tool's arithmetic, which reaches no "
+    "customer system, is not."
 )
 NOT_COVERED = (
     "It does not decide anything, and it cannot: its sign-in has no right to decide.",
