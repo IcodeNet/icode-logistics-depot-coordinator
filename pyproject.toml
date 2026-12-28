@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "icode-logistics-depot-coordinator"
+version = "0.1.0"
+description = "A depot and fleet coordinator: MCP servers over the dock schedule and telematics, an agent that proposes bay moves, and a person who approves every change."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+# The exact versions course 3, icode-course-fde-agents, pins in its pyproject.toml.
+dependencies = [
+    "claude-agent-sdk==0.2.205",
+    "mcp==2.4.1",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.setuptools]
+packages = ["depot_coordinator"]
+
+[tool.setuptools.package-data]
+depot_coordinator = ["data/*.json", "data/*.jsonl", "depot/.claude-plugin/*.json", "depot/skills/*/SKILL.md"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["depot_coordinator"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --tb=short"
