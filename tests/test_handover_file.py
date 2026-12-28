@@ -11,4 +11,4 @@ HANDOVER = Path(__file__).resolve().parent.parent / "HANDOVER.md"
 def test_the_handover_in_the_repository_is_the_one_the_code_writes():
     cases, outputs = read_jsonl(CASES), read_jsonl(OUTPUTS)
     written = handover(gate(cases, outputs, success_criteria()), outputs[0]["commit"], len(cases))
-    assert HANDOVER.read_text(encoding="utf-8") == written.rstrip("\n") + "\n", "run the README's command to rewrite it"
+    assert HANDOVER.read_text(encoding="utf-8").rstrip() == written.rstrip(), "run the README's command to rewrite it"

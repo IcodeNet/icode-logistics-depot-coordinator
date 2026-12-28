@@ -6,7 +6,6 @@ with `python -m depot_coordinator.listing_review`.
 """
 
 import asyncio
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -84,6 +83,22 @@ def free_form(schema: Mapping[str, Any]) -> list[str]:
     )
 
 
+def property_names(schema: Any) -> set[str]:
+    """Every property name anywhere in a JSON schema: the keys of each "properties", however deep. A description or
+    an example that only mentions the word "driver" is not a property."""
+    names: set[str] = set()
+    if isinstance(schema, Mapping):
+        properties = schema.get("properties")
+        if isinstance(properties, Mapping):
+            names |= set(properties)
+        for value in schema.values():
+            names |= property_names(value)
+    elif isinstance(schema, list):
+        for item in schema:
+            names |= property_names(item)
+    return names
+
+
 async def listing_findings(server: MCPServer, read_only: bool = False) -> list[str]:
     """What a security team would question in a server's listing, read through Client(server), tool by tool in name
     order, and for each tool in this order:
@@ -104,7 +119,7 @@ async def listing_findings(server: MCPServer, read_only: bool = False) -> list[s
         elif read_only and hints.read_only_hint is not True:
             findings.append(f"{tool.name} can change something, on a server that only reads.")
         findings += [f"{tool.name} takes any text in {name}." for name in free_form(tool.input_schema)]
-        if '"driver"' in json.dumps(tool.output_schema or {}):
+        if "driver" in property_names(tool.output_schema or {}):
             findings.append(f"{tool.name} can return a driver's name.")
     return findings
 

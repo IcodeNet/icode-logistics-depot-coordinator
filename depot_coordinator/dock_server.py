@@ -62,10 +62,24 @@ def add_module_2_tools(server: MCPServer, yard: Yard, run: Callable[..., Awaitab
         return result
 
 
+def stale(proposal: Proposal) -> str:
+    """The answer to a decision on a proposal whose booking has changed since it was made."""
+    return f"{proposal.booking_id} has changed since {proposal.proposal_id} was made. Propose the move again."
+
+
+def not_found(proposal_id: str) -> str:
+    """The same answer for a proposal that does not exist and one at another depot, so neither says the other
+    depot's proposals exist."""
+    return f"No proposal {proposal_id} at your depot. Call waiting to see the proposals at your depot."
+
+
 def carry_out(yard: Yard, proposal: Proposal) -> Booking:
     """Make the change a proposal describes: the booking moves to proposal.to_bay and its version goes up by one.
-    The proposal's status becomes "done". Returns the booking."""
+    The proposal's status becomes "done". Returns the booking. A proposal made on an older version of the booking
+    (it has moved since) raises ToolError, and nothing changes: a decision on old facts must not undo a newer move."""
     booking = yard.bookings[proposal.booking_id]
+    if booking.version != proposal.booking_version:
+        raise ToolError(stale(proposal))
     booking.bay = proposal.to_bay
     booking.version += 1
     proposal.status = "done"
@@ -78,13 +92,16 @@ def decide(yard: Yard, proposal_id: str, decision: Decision, caller: Caller, at:
     1. require_scope(caller, "dock:approve").
     2. A named person: a caller with no name raises
        Refused("A decision needs a named person. Sign in as yourself, not as a program.").
-    3. An unknown proposal raises ToolError("No proposal <id>. Call waiting to see the proposals at your depot.").
-    4. require_depot(caller, the depot of the proposal's booking).
+    3. An unknown proposal raises ToolError(not_found(id)), and one at another depot than the caller's raises
+       Refused(not_found(id)), the same words, so a caller cannot learn that another depot's proposal exists.
+    4. require_depot(caller, the depot of the proposal's booking), for a caller with no depot.
     5. The caller's subject is the proposal's proposer, whatever program either of them used:
        Refused("You proposed <id>; another person decides it.").
     6. A proposal that is not "waiting": ToolError("<id> is already <status>.").
     7. require_scope(caller, proposal.needs): after an escalation (step 4.4) only the regional transport manager.
-    8. A proposal past its decide_by: ToolError("<id> passed its deadline; the deadline check passes it on.").
+    8. A proposal at or past its decide_by, the moment the deadline check passes it on: ToolError("<id> passed its
+       deadline; the deadline check passes it on.").
+    9. An approval of a proposal whose booking has moved since: ToolError(stale(proposal)), and nothing changes.
     Then "reject" sets the status to "rejected"; "approve" calls carry_out. Either way decided_by is the caller's
     name, decider the caller's subject and decided_at `at`.
     """
@@ -93,15 +110,20 @@ def decide(yard: Yard, proposal_id: str, decision: Decision, caller: Caller, at:
         raise Refused("A decision needs a named person. Sign in as yourself, not as a program.")
     proposal = yard.proposals.get(proposal_id)
     if proposal is None:
-        raise ToolError(f"No proposal {proposal_id}. Call waiting to see the proposals at your depot.")
-    require_depot(caller, yard.bookings[proposal.booking_id].depot)
+        raise ToolError(not_found(proposal_id))
+    depot = yard.bookings[proposal.booking_id].depot
+    if caller.depot is not None and caller.depot != depot:
+        raise Refused(not_found(proposal_id))
+    require_depot(caller, depot)
     if caller.subject == proposal.proposer:
         raise Refused(f"You proposed {proposal_id}; another person decides it.")
     if proposal.status != "waiting":
         raise ToolError(f"{proposal_id} is already {proposal.status}.")
     require_scope(caller, proposal.needs)
-    if proposal.decide_by is not None and at > proposal.decide_by:
+    if proposal.decide_by is not None and at >= proposal.decide_by:
         raise ToolError(f"{proposal_id} passed its deadline; the deadline check passes it on.")
+    if decision == "approve" and yard.bookings[proposal.booking_id].version != proposal.booking_version:
+        raise ToolError(stale(proposal))
     proposal.decided_by = caller.name
     proposal.decider = caller.subject
     proposal.decided_at = at

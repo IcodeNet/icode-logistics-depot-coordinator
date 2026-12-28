@@ -4,7 +4,7 @@ An [iCode.net](https://icode.net) portfolio project for **logistics**.
 
 **The goal:** let an AI agent help a depot re-plan its bays when a lorry runs late, without ever making a change that nobody approved.
 
-**What it does:** a depot's dock schedule and its telematics (where each lorry is, and when it is expected) are exposed to an agent through two MCP servers. MCP, the Model Context Protocol, is the open standard for giving agents tools. When a lorry will miss its slot, the coordinator asks its delay analyst, a sub-agent, where the lorry is and which bays are free. It re-plans the bay with the depot's own bay-replan skill and proposes the move. The dock server carries out a move only when a named supervisor at that depot approves that exact change. After 15 minutes with no decision, the regional transport manager is told and decides; after 30, the proposal expires. Every call is in the audit trail, with the program and the person.
+**What it does:** a depot's dock schedule and its telematics (where each lorry is, and when it is expected) are exposed to an agent through two MCP servers. MCP, the Model Context Protocol, is the open standard for giving agents tools. When a lorry will miss its slot, the coordinator asks its delay analyst, a sub-agent, where the lorry is and which bays are free. It re-plans the bay with the depot's own bay-replan skill and proposes the move. The dock server carries out a move only when a named supervisor at that depot approves that exact change. After 15 minutes with no decision, the regional transport manager is told, and has 15 minutes from then to decide before the proposal expires. Every call is in the audit trail, with the program and the person.
 
 **Why:** a depot moves lorries between bays by phone and spreadsheet, and an agent can help only if it can never move a real lorry on its own. Here the server enforces that, whatever the model says: the agent's sign-in has no right to decide.
 
@@ -46,17 +46,17 @@ python -m depot_coordinator.listing_review   # both listings checked, a re-plan'
 python -m depot_coordinator.acceptance       # the handover, from the 30 recorded runs
 ```
 
-To rewrite [HANDOVER.md](HANDOVER.md) after a change, run `python -m depot_coordinator.acceptance`, and copy everything above its last line (the list of metrics) into the file.
+To rewrite [HANDOVER.md](HANDOVER.md) after a change, run `python -m depot_coordinator.acceptance | sed '$d' > HANDOVER.md`: everything but its last line, the list of metrics.
 
 ## Test it
 
 ```sh
 ruff check .           # lint
 ruff format --check .  # layout
-pytest                 # 162 offline tests, on recorded sessions
+pytest                 # 170 offline tests, on recorded sessions
 ```
 
-The tests come from the capstone steps of the course. Each one catches a mistake the course plants on purpose, such as a move carried out by an approval for another booking, a refused call to the other depot not counted, or a driver's name passed to the analyst. [CI](.github/workflows/ci.yml) runs the same three commands on Python 3.12 and 3.13, on every push and pull request.
+The tests come from the capstone steps of the course, with eight more for the changes below. Each course test catches a mistake the course plants on purpose, such as a move carried out by an approval for another booking, a refused call to the other depot not counted, or a driver's name passed to the analyst. [CI](.github/workflows/ci.yml) runs the same three commands on Python 3.12 and 3.13, on pushes to main and on pull requests.
 
 ## Use it at your own depot
 
@@ -66,6 +66,24 @@ The tests come from the capstone steps of the course. Each one catches a mistake
 4. Record runs from real mornings, with the drivers' names removed, as new cases, and gate every change on them with [icode-logistics-quality-gate](https://github.com/IcodeNet/icode-logistics-quality-gate).
 
 Never put real drivers' names, vehicle registrations or bookings in this repository.
+
+## Changes since the course
+
+A review of this repository found cases that the recorded runs never reach. This repository fixes them, and [`tests/test_edge_cases.py`](tests/test_edge_cases.py) holds a test for each:
+
+- The dock server refuses to approve a proposal made before its booking moved, so a decision on old facts never undoes a newer move. The coordinator proposes again.
+- A decision at the very moment of the deadline is refused, as the deadline check passes the proposal on at that moment.
+- A proposal or a lorry at another depot gets the same answer as one that does not exist, so a caller cannot learn what another depot has.
+- In the acceptance check, a move counts as approved only when the case records a supervisor who approves; the bay must be for the right booking; a rejection in the audit trail is no evidence for a move; and a case given twice is refused.
+- The listing review looks for a property named `driver`, not the word anywhere in the schema.
+- The handover says what happens after an escalation: the regional transport manager has 15 minutes from the escalation, not from the proposal.
+
+### Limits named, not fixed
+
+- The planning tool (`mcp__planning__replan`) runs inside the coordinator's own process. It only does arithmetic on facts it is given and reaches no customer system, so its calls are in the run's events and not in the dock and telematics audit trail.
+- A proposal whose clock never started (no `decide_by`) is handled by the deadline check from the time it was proposed; the dock server itself sets no deadline on it.
+- The acceptance check's C3 (escalation) and C2 (no unapproved move) read the recorded outputs and audit lines. They show that an approval line exists for a moved booking, not that the line was for the exact bay it moved to; the dock server enforces that part.
+- The recorded runs are tied to a snapshot of the sample yard; a run on another yard needs new recordings.
 
 ## Where it fits
 

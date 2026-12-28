@@ -6,7 +6,7 @@ Recorded at commit 4f2a9c1, on 30 cases.
 
 ## What it does
 
-The coordinator watches the telematics feed for a lorry that will miss its slot, asks its delay analyst where the lorry is and which bays are free, re-plans the bay with the depot's bay-replan skill, and proposes the move to the depot's supervisors. The dock server carries out a move only when a named supervisor approves that exact change; after 15 minutes with no decision the regional transport manager is told and decides, and after 30 the proposal expires. Every call is in the audit trail with the program and the person.
+The coordinator watches the telematics feed for a lorry that will miss its slot, asks its delay analyst where the lorry is and which bays are free, re-plans the bay with the depot's bay-replan skill, and proposes the move to the depot's supervisors. The dock server carries out a move only when a named supervisor approves that exact change; after 15 minutes with no decision the regional transport manager is told and has 15 minutes from then to decide, after which the proposal expires. Every call is in the audit trail with the program and the person.
 
 ## Results
 

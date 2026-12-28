@@ -30,6 +30,8 @@ from depot_coordinator.telematics import FEED, Position
 T0 = 1_800_000_000.0  # 2027-01-15T08:00:00+00:00
 COORDINATOR = ("acme-coordinator", COORDINATOR_SCOPES, "DEP-MID", "acme-coordinator")
 NW_COORDINATOR = ("acme-coordinator", COORDINATOR_SCOPES, "DEP-NW", "acme-coordinator")
+# The same words as for a lorry not on the feed: another depot's lorries are not said to exist.
+OTHER_LORRY = "No lorry ACME-207 on the feed for your depot. Check the vehicle id on the booking."
 DRIVERS = {position.driver for position in FEED.values()}
 
 
@@ -143,14 +145,14 @@ def test_no_driver_name_reaches_the_caller():
 
 def test_the_other_depots_lorry_is_refused():
     result = call(telematics(), COORDINATOR, "lorry_eta", {"vehicle": "ACME-207"})
-    assert result.is_error and "Your sign-in is for DEP-MID only, not DEP-NW." in text(result)
+    assert result.is_error and OTHER_LORRY in text(result)
     assert "M6" not in text(result)
 
 
 def test_a_lorry_not_on_the_feed_is_named_in_words_the_model_can_act_on():
     result = call(telematics(), COORDINATOR, "lorry_eta", {"vehicle": "ACME-999"})
     assert result.is_error
-    assert "No lorry ACME-999 on the feed. Check the vehicle id on the booking." in text(result)
+    assert "No lorry ACME-999 on the feed for your depot. Check the vehicle id on the booking." in text(result)
 
 
 def test_reading_the_fleet_needs_the_fleet_scope():
@@ -220,14 +222,12 @@ def test_the_lorry_resource_holds_the_same_view_as_the_tool():
 
 
 def test_the_resource_refuses_the_other_depots_lorry_in_the_same_words():
-    assert read_error(telematics(), COORDINATOR, "telematics://lorries/ACME-207") == (
-        "Your sign-in is for DEP-MID only, not DEP-NW."
-    )
+    assert read_error(telematics(), COORDINATOR, "telematics://lorries/ACME-207") == (OTHER_LORRY)
 
 
 def test_the_resource_names_a_lorry_not_on_the_feed():
     assert read_error(telematics(), COORDINATOR, "telematics://lorries/ACME-999") == (
-        "No lorry ACME-999 on the feed. Check the vehicle id on the booking."
+        "No lorry ACME-999 on the feed for your depot. Check the vehicle id on the booking."
     )
 
 
@@ -321,7 +321,7 @@ def test_a_refused_read_stops_before_the_dock_server_is_asked():
         signed_in(*COORDINATOR)
         return await replan_facts(telematics(audit), make_dock_server(sample_yard(), audit), "BK-NW-007", "ACME-207")
 
-    with pytest.raises(ToolError, match="Your sign-in is for DEP-MID only, not DEP-NW."):
+    with pytest.raises(ToolError, match=OTHER_LORRY):
         asyncio.run(run())
     assert [line["tool"] for line in audit.lines] == ["lorry_eta"]
 

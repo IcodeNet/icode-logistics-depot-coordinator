@@ -15,8 +15,8 @@ python -m depot_coordinator.<module>  # run one part, e.g. depot_coordinator.acc
 
 ## Rules
 
-- The code is step 7.4's solution, with step 7.1's `at_risk` and step 7.2's `listing_review` beside it. A fix that also
-  applies to the course's solution goes to the course too, so the two stay in step.
+- The code is step 7.4's solution, with step 7.1's `at_risk` and step 7.2's `listing_review` beside it. README.md's
+  "Changes since the course" lists every way it differs from the course, each with a test in tests/test_edge_cases.py.
 - The server decides what may change, never the model: the coordinator's sign-in has no right to decide, a move is
   carried out only on a named supervisor's approval of that exact change, and each depot sees only its own data.
 - Every call that reaches a tool writes an audit line, with the program and the person.
